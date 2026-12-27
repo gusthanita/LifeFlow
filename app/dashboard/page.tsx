@@ -1,7 +1,14 @@
 import { createClient } from "@/lib/supabase/server";
+import { googleEvents } from "@/lib/googleCalendar";
 import { addDays, localToday } from "@/lib/ical";
-import type { Task, TodayItem, CalendarEvent, Habit, HabitCompletion, Mood, JournalEntry, TodoItem, WantItem } from "@/types/database";
+import type { Task, TodayItem, CalendarEvent, Habit, HabitCompletion, Homework, Mood, JournalEntry, TodoItem, WantItem } from "@/types/database";
 import DashboardView from "./DashboardView";
+
+// Home shouldn't wait long for Google: after 3 seconds it renders without those events.
+function googleToday(today: string) {
+  const timeout = new Promise<{ events: []; failed: number }>((resolve) => setTimeout(() => resolve({ events: [], failed: 1 }), 3000));
+  return Promise.race([googleEvents(today, today), timeout]);
+}
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -18,6 +25,8 @@ export default async function DashboardPage() {
     { data: journal },
     { data: todoItems },
     { data: wantItems },
+    { data: homework },
+    google,
   ] = await Promise.all([
     supabase.from("tasks").select("*"),
     supabase.from("today_items").select("*"),
@@ -28,6 +37,8 @@ export default async function DashboardPage() {
     supabase.from("journal_entries").select("*").order("date", { ascending: false }).limit(1),
     supabase.from("todo_items").select("*"),
     supabase.from("want_items").select("*"),
+    supabase.from("homework").select("*").eq("due_date", today),
+    googleToday(today),
   ]);
 
   return (
@@ -37,6 +48,9 @@ export default async function DashboardPage() {
       tasks={(tasks ?? []) as Task[]}
       todayItems={(todayItems ?? []) as TodayItem[]}
       events={(events ?? []) as CalendarEvent[]}
+      homework={(homework ?? []) as Homework[]}
+      google={google.events}
+      googleFailed={google.failed > 0}
       habits={(habits ?? []) as Habit[]}
       completions={(completions ?? []) as HabitCompletion[]}
       todayMood={(mood as Mood | null) ?? null}

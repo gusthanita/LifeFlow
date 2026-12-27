@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { fd } from "@/lib/fd";
 import type { Project, TodoItem } from "@/types/database";
+import Icon, { TickBox } from "../Icon";
 import {
   addProject,
   renameProject,
@@ -114,8 +115,9 @@ function ProjectCard({
         className={`flex items-center justify-between gap-2 ${renaming ? "" : "cursor-grab active:cursor-grabbing"}`}
       >
         <h2 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold text-foreground">
-          <span className="select-none text-muted" title="Drag to move">⠿</span>
-          <span className="text-lg">{emoji}</span>
+          <span className="select-none text-muted" title="Drag to move"><Icon name="grip" size={16} /></span>
+          {/* New projects are saved with the folder emoji; show it as an icon. */}
+          {emoji === "📥" || emoji === "📁" ? <Icon name={emoji === "📥" ? "inbox" : "folder"} /> : <span className="text-lg">{emoji}</span>}
           {renaming ? (
             <input
               value={nameText}
@@ -143,13 +145,13 @@ function ProjectCard({
           )}
         </h2>
         {onRename && !renaming && (
-          <button type="button" onClick={startRename} className="text-xs opacity-60 hover:opacity-100" title="Rename project">
-            ✏️
+          <button type="button" onClick={startRename} className="text-xs opacity-60 hover:opacity-100" title="Rename project" aria-label="Rename project">
+            <Icon name="edit" size={14} />
           </button>
         )}
         {onDelete && (
-          <button type="button" onClick={onDelete} className="text-xs text-muted hover:text-primary" title="Delete project">
-            ✕
+          <button type="button" onClick={onDelete} className="text-xs text-muted hover:text-primary" title="Delete project" aria-label="Delete project">
+            <Icon name="close" size={14} />
           </button>
         )}
       </div>
@@ -210,14 +212,14 @@ function ProjectCard({
               <button type="submit" className="lf-btn lf-btn-primary shrink-0" style={{ padding: "4px 10px", fontSize: 12 }}>
                 Save
               </button>
-              <button type="button" onClick={() => setEditId(null)} className="text-xs text-muted hover:text-primary" title="Cancel">
-                ✕
+              <button type="button" onClick={() => setEditId(null)} className="text-xs text-muted hover:text-primary" title="Cancel" aria-label="Cancel">
+                <Icon name="close" size={14} />
               </button>
             </form>
           ) : (
           <div key={item.id} className="flex items-center gap-2 rounded-lg px-1 py-1">
-            <button type="button" onClick={() => onToggle(item)} className="text-base leading-none">
-              {item.completed ? "☑️" : "⬜️"}
+            <button type="button" onClick={() => onToggle(item)} aria-label={item.text} aria-pressed={item.completed} className="cursor-pointer">
+              <TickBox checked={item.completed} />
             </button>
             <span
               onDoubleClick={() => {
@@ -235,12 +237,12 @@ function ProjectCard({
                 setEditText(item.text);
               }}
               className="text-xs opacity-60 hover:opacity-100"
-              title="Edit"
+              title="Edit" aria-label="Edit"
             >
-              ✏️
+              <Icon name="edit" size={14} />
             </button>
-            <button type="button" onClick={() => onDeleteItem(item.id)} className="text-xs text-muted hover:text-primary" title="Delete">
-              ✕
+            <button type="button" onClick={() => onDeleteItem(item.id)} className="text-xs text-muted hover:text-primary" title="Delete" aria-label="Delete">
+              <Icon name="close" size={14} />
             </button>
           </div>
           ),

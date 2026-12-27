@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { localToday } from "@/lib/ical";
 import type { Mood } from "@/types/database";
 import MoodBoard from "./MoodBoard";
+import PageTitle from "../PageTitle";
 
 export default async function MoodPage() {
   const supabase = await createClient();
@@ -10,7 +11,7 @@ export default async function MoodPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 700, margin: "0 auto" }}>
-      <h2 style={{ fontSize: 26, fontWeight: 700, color: "var(--foreground)" }}>Mood Tracker</h2>
+      <PageTitle icon="mood" title="Mood Tracker" />
       <MoodBoard moods={(data ?? []) as Mood[]} today={today} />
     </div>
   );

@@ -2,19 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const NAV = [
-  { href: "/dashboard", label: "Dashboard", icon: "🏠" },
-  { href: "/dashboard/today", label: "Today", icon: "☀️" },
-  { href: "/dashboard/calendar", label: "Calendar", icon: "📅" },
-  { href: "/dashboard/homework", label: "Homework", icon: "📚" },
-  { href: "/dashboard/tasks", label: "Tasks", icon: "✅" },
-  { href: "/dashboard/todo", label: "To Do List", icon: "📝" },
-  { href: "/dashboard/wantodo", label: "Want To Do", icon: "🌟" },
-  { href: "/dashboard/habits", label: "Habits", icon: "🔥" },
-  { href: "/dashboard/mood", label: "Mood", icon: "💫" },
-  { href: "/dashboard/journal", label: "Journal", icon: "📖" },
-];
+import { NAV, isActive } from "./nav";
+import Icon from "./Icon";
 
 export default function Sidebar() {
   const pathname = usePathname();
@@ -22,17 +11,16 @@ export default function Sidebar() {
   return (
     <nav className="flex flex-col gap-1">
       {NAV.map((item) => {
-        const active =
-          item.href === "/dashboard" ? pathname === "/dashboard" : pathname.startsWith(item.href);
+        const active = isActive(item.href, pathname);
         return (
           <Link
             key={item.href}
             href={item.href}
-            className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+            className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
               active ? "bg-sidebar-active text-on-primary" : "text-foreground hover:bg-input"
             }`}
           >
-            <span className="mr-2">{item.icon}</span>
+            <Icon name={item.icon} />
             {item.label}
           </Link>
         );

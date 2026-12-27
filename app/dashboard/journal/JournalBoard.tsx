@@ -5,6 +5,7 @@ import { fd } from "@/lib/fd";
 import { JOURNAL_TOPICS, type JournalTopicKey } from "@/lib/journal";
 import type { JournalEntry } from "@/types/database";
 import { saveJournalDay, deleteJournalDay } from "./actions";
+import Icon from "../Icon";
 
 type Draft = Record<JournalTopicKey, string> & { content: string };
 
@@ -180,7 +181,7 @@ export default function JournalBoard({ entries: serverEntries, today }: { entrie
           {JOURNAL_TOPICS.map((t) => (
             <div key={t.key} className="lf-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <label htmlFor={`j-${t.key}`} style={{ fontSize: 13, fontWeight: 600, color: "var(--foreground)" }}>
-                <span style={{ marginRight: 6 }}>{t.icon}</span>
+                <span style={{ marginRight: 6 }}><Icon name={t.icon} /></span>
                 {t.label}
               </label>
               {t.key === "grateful" ? (
@@ -213,7 +214,7 @@ export default function JournalBoard({ entries: serverEntries, today }: { entrie
         {draft.content && (
           <div className="lf-card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <label htmlFor="j-content" style={{ fontSize: 13, fontWeight: 600, color: "var(--foreground)" }}>
-              <span style={{ marginRight: 6 }}>📓</span>Earlier notes
+              <span style={{ marginRight: 6 }}><Icon name="journal" /></span>Earlier notes
             </label>
             <textarea
               id="j-content"
@@ -227,7 +228,7 @@ export default function JournalBoard({ entries: serverEntries, today }: { entrie
         )}
 
         <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", alignItems: "center" }}>
-          {justSaved && !dirty && <span style={{ fontSize: 12, color: "#059669" }}>✓ Saved</span>}
+          {justSaved && !dirty && <span style={{ fontSize: 12, color: "#059669" }}><Icon name="check" size={13} /> Saved</span>}
           {saved && (
             <button type="button" onClick={remove} style={{ fontSize: 12, padding: "8px 14px", borderRadius: 10, background: "#fee2e2", color: "#ef4444", border: "none", cursor: "pointer" }}>
               Delete entry
@@ -241,10 +242,15 @@ export default function JournalBoard({ entries: serverEntries, today }: { entrie
 
       <div className="lf-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <h3 style={{ fontWeight: 600, color: "var(--foreground)", fontSize: 15 }}>Past entries</h3>
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 Search entries..." className="lf-input" />
+        <div style={{ position: "relative" }}>
+          <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", display: "flex", color: "var(--muted)", pointerEvents: "none" }}>
+            <Icon name="search" size={16} />
+          </span>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search entries..." aria-label="Search" className="lf-input" style={{ paddingLeft: 40 }} />
+        </div>
         {past.length === 0 && (
           <div style={{ textAlign: "center", padding: "24px 0", color: "var(--muted)", fontSize: 14 }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>✍️</div>
+            <div style={{ marginBottom: 8 }}><Icon name="journal" size={28} /></div>
             {search ? "No entries found" : "Start writing your first entry"}
           </div>
         )}
@@ -264,7 +270,7 @@ export default function JournalBoard({ entries: serverEntries, today }: { entrie
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, marginBottom: 4 }}>
-                <span style={{ color: "var(--primary)", fontWeight: 600 }}>📅 {e.date}</span>
+                <span style={{ color: "var(--primary)", fontWeight: 600 }}><Icon name="calendar" size={13} /> {e.date}</span>
                 <span style={{ color: "var(--muted)" }}>{filledCount(e)}/6</span>
               </div>
               <div style={{ fontSize: 13, color: "var(--muted)", overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", lineHeight: 1.5 }}>

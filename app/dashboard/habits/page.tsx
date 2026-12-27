@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { addDays, localToday } from "@/lib/ical";
 import type { Habit, HabitCompletion } from "@/types/database";
 import HabitBoard from "./HabitBoard";
+import PageTitle from "../PageTitle";
 
 export default async function HabitsPage() {
   const supabase = await createClient();
@@ -22,7 +23,7 @@ export default async function HabitsPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 900, margin: "0 auto" }}>
-      <h2 style={{ fontSize: 26, fontWeight: 700, color: "var(--foreground)" }}>Habit Tracker</h2>
+      <PageTitle icon="habits" title="Habit Tracker" />
       <HabitBoard habits={habits} completions={completions} today={today} />
     </div>
   );

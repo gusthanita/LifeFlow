@@ -4,13 +4,14 @@ import { useOptimistic, useState, useTransition } from "react";
 import { fd } from "@/lib/fd";
 import type { Mood } from "@/types/database";
 import { setMood, deleteMood } from "./actions";
+import Icon from "../Icon";
 
 const MOODS = [
-  { label: "Very Happy", icon: "😄", value: 5, color: "#22c55e" },
-  { label: "Happy", icon: "🙂", value: 4, color: "#84cc16" },
-  { label: "Neutral", icon: "😐", value: 3, color: "#f59e0b" },
-  { label: "Sad", icon: "😔", value: 2, color: "#f97316" },
-  { label: "Very Sad", icon: "😢", value: 1, color: "#ef4444" },
+  { label: "Very Happy", icon: "mood5", value: 5, color: "#22c55e" },
+  { label: "Happy", icon: "mood4", value: 4, color: "#84cc16" },
+  { label: "Neutral", icon: "mood3", value: 3, color: "#f59e0b" },
+  { label: "Sad", icon: "mood2", value: 2, color: "#f97316" },
+  { label: "Very Sad", icon: "mood1", value: 1, color: "#ef4444" },
 ] as const;
 
 type Change = { type: "set"; mood: Mood } | { type: "delete"; date: string };
@@ -18,7 +19,7 @@ type Change = { type: "set"; mood: Mood } | { type: "delete"; date: string };
 function reduce(moods: Mood[], c: Change): Mood[] {
   switch (c.type) {
     case "set":
-      return [...moods.filter((m) => m.date !== c.mood.date), c.mood];
+      return [...moods.filter((m) => m.date !== c.mood.date), c.mood] as const;
     case "delete":
       return moods.filter((m) => m.date !== c.date);
   }
@@ -132,7 +133,7 @@ export default function MoodBoard({ moods: serverMoods, today }: { moods: Mood[]
                 cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: 32 }}>{m.icon}</span>
+              <span style={{ color: m.color }}><Icon name={m.icon} size={36} /></span>
               <span style={{ fontSize: 11, color: "var(--muted)" }}>{m.label}</span>
             </button>
           ))}
@@ -159,7 +160,7 @@ export default function MoodBoard({ moods: serverMoods, today }: { moods: Mood[]
         {[
           { label: "Days tracked", val: moods.length, color: "var(--primary)" },
           { label: "Avg mood (1-5)", val: avg, color: "#f59e0b" },
-          { label: "Today's mood", val: todayMood ? MOODS.find((m) => m.value === todayMood.value)?.icon : "—", color: "#10b981" },
+          { label: "Today's mood", val: todayMood ? <Icon name={`mood${todayMood.value}`} size={28} /> : "—", color: MOODS.find((m) => m.value === todayMood?.value)?.color ?? "var(--muted)" },
         ].map((s) => (
           <div key={s.label} className="lf-card" style={{ textAlign: "center", padding: 16 }}>
             <div style={{ fontSize: 24, fontWeight: 600, color: s.color }}>{s.val}</div>
@@ -214,7 +215,7 @@ export default function MoodBoard({ moods: serverMoods, today }: { moods: Mood[]
         <h3 style={{ fontWeight: 600, color: "var(--foreground)", marginBottom: 12, fontSize: 15 }}>Mood history</h3>
         {recent.length === 0 && (
           <div style={{ textAlign: "center", padding: "24px 0", color: "var(--muted)", fontSize: 14 }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>💭</div>
+            <div style={{ marginBottom: 8 }}><Icon name="mood" size={28} /></div>
             No mood entries yet
           </div>
         )}
@@ -228,7 +229,7 @@ export default function MoodBoard({ moods: serverMoods, today }: { moods: Mood[]
                 title="Edit this day"
                 style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" }}
               >
-                <span style={{ fontSize: 24 }}>{moodData?.icon}</span>
+                <span style={{ color: moodData?.color }}>{moodData && <Icon name={moodData.icon} size={26} />}</span>
                 <span style={{ flex: 1 }}>
                   <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontWeight: 500, color: "var(--foreground)", fontSize: 14 }}>{moodData?.label}</span>
@@ -237,15 +238,15 @@ export default function MoodBoard({ moods: serverMoods, today }: { moods: Mood[]
                   {m.note && <span style={{ display: "block", fontSize: 12, color: "var(--muted)" }}>{m.note}</span>}
                 </span>
               </button>
-              <button type="button" onClick={() => remove(m.date)} title="Delete" style={{ fontSize: 11, color: "#ef4444", background: "transparent", border: "none", cursor: "pointer" }}>
-                ✕
+              <button type="button" onClick={() => remove(m.date)} title="Delete" aria-label="Delete" style={{ fontSize: 11, color: "#ef4444", background: "transparent", border: "none", cursor: "pointer" }}>
+                <Icon name="close" size={14} />
               </button>
             </div>
           );
         })}
         {sorted.length > 10 && (
           <button type="button" onClick={() => setShowAll((v) => !v)} className="lf-btn lf-btn-ghost" style={{ marginTop: 10, padding: "4px 10px", fontSize: 12 }}>
-            {showAll ? "Show less ▲" : `Show all ${sorted.length} ▼`}
+            {showAll ? "Show less" : `Show all ${sorted.length}`}
           </button>
         )}
       </div>

@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { localToday } from "@/lib/ical";
 import type { JournalEntry } from "@/types/database";
 import JournalBoard from "./JournalBoard";
+import PageTitle from "../PageTitle";
 
 export default async function JournalPage() {
   const supabase = await createClient();
@@ -10,7 +11,7 @@ export default async function JournalPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 900, margin: "0 auto" }}>
-      <h2 style={{ fontSize: 26, fontWeight: 700, color: "var(--foreground)" }}>Journal</h2>
+      <PageTitle icon="journal" title="Journal" />
       <JournalBoard entries={(data ?? []) as JournalEntry[]} today={today} />
     </div>
   );

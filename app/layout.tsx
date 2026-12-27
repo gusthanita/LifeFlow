@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
-import { DM_Sans, DM_Serif_Display } from "next/font/google";
+import { Anuphan, DM_Sans, DM_Serif_Display } from "next/font/google";
 import "./globals.css";
 import { DEFAULT_THEME, THEME_STORAGE_KEY, themeCss } from "./themes";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
   subsets: ["latin"],
+});
+
+// DM Sans has no Thai letters, so Thai text falls through to this one.
+const anuphan = Anuphan({
+  variable: "--font-anuphan",
+  subsets: ["thai"],
 });
 
 const dmSerif = DM_Serif_Display({
@@ -23,7 +29,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${dmSans.variable} ${dmSerif.variable} h-full antialiased`}
+      className={`${dmSans.variable} ${anuphan.variable} ${dmSerif.variable} h-full antialiased`}
       data-theme={DEFAULT_THEME}
       suppressHydrationWarning
     >

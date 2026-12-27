@@ -4,6 +4,7 @@ import { useOptimistic, useState, useSyncExternalStore, useTransition } from "re
 import { fd } from "@/lib/fd";
 import type { Habit, HabitCompletion } from "@/types/database";
 import { addHabit, updateHabit, deleteHabit, toggleHabitDay } from "./actions";
+import Icon from "../Icon";
 
 const EMOJIS = ["🌟", "🏃", "💧", "📚", "🧘", "🥗", "💊", "💪", "🎵", "🌿", "☀️", "🛌", "✍️", "🧠", "❤️", "🏋️"];
 const COLORS = ["#db2777", "#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#06b6d4", "#84cc16"];
@@ -134,7 +135,7 @@ function HabitForm({
           />
           {hasDropper && (
             <button type="button" onClick={pickFromScreen} title="Pick a color from the screen" className="lf-btn lf-btn-ghost" style={{ padding: "4px 10px", fontSize: 12 }}>
-              🎯 Eyedropper
+              <Icon name="dropper" size={14} /> Eyedropper
             </button>
           )}
           {COLORS.map((c) => (
@@ -258,7 +259,7 @@ export default function HabitBoard({ habits, completions, today }: Board & { tod
                           padding: 0,
                         }}
                       >
-                        {on ? "✓" : ""}
+                        {on && <Icon name="check" size={16} />}
                       </button>
                     </div>
                   );
@@ -296,6 +297,7 @@ export default function HabitBoard({ habits, completions, today }: Board & { tod
                   type="button"
                   onClick={() => toggleDay(h.id, today)}
                   aria-pressed={doneToday}
+                  aria-label={`${h.name} today`}
                   style={{
                     width: 36,
                     height: 36,
@@ -310,12 +312,12 @@ export default function HabitBoard({ habits, completions, today }: Board & { tod
                     cursor: "pointer",
                   }}
                 >
-                  {doneToday ? "✓" : "○"}
+                  {doneToday && <Icon name="check" size={18} />}
                 </button>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {streak > 0 && <span className="streak-badge">🔥 {streak}d streak</span>}
-                <span style={{ background: "#f8fafc", color: "var(--muted)", borderRadius: 20, padding: "4px 10px", fontSize: 12 }}>✅ {total} total</span>
+                {streak > 0 && <span className="streak-badge"><Icon name="flame" size={14} /> {streak}d streak</span>}
+                <span style={{ background: "#f8fafc", color: "var(--muted)", borderRadius: 20, padding: "4px 10px", fontSize: 12 }}><Icon name="check" size={12} /> {total} total</span>
               </div>
               <div style={{ marginTop: 12 }}>
                 <div className="progress-bar">

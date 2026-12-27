@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { syncAll, type SyncResult } from "./actions";
+import Icon from "../Icon";
 
 type Line = { text: string; ok: boolean };
 
@@ -45,13 +46,13 @@ export default function SyncButton() {
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
       <button type="button" onClick={sync} disabled={pending} className="lf-btn lf-btn-primary" style={{ opacity: pending ? 0.7 : 1 }}>
-        {pending ? "⏳ Syncing…" : "🔄 Sync"}
+        <Icon name="habits" size={16} className={pending ? "motion-safe:animate-spin" : undefined} /> {pending ? "Syncing…" : "Sync"}
       </button>
       {lines && (
         <div role="status" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
           {lines.map((l) => (
             <span key={l.text} style={{ fontSize: 12, color: l.ok ? "#047857" : "#dc2626" }}>
-              {l.ok ? "✓ " : "⚠ "}
+              <Icon name={l.ok ? "check" : "warning"} size={13} />{" "}
               {l.text}
             </span>
           ))}

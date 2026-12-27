@@ -3,9 +3,13 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { fd } from "@/lib/fd";
+import { classChangeCourse, classChangeKind } from "@/lib/classChanges";
+import type { ExternalEvent } from "@/lib/googleCalendar";
 import { catColor } from "@/lib/wantCategories";
 import { JOURNAL_TOPICS } from "@/lib/journal";
-import type { Task, TodayItem, CalendarEvent, Habit, HabitCompletion, Mood, JournalEntry, TodoItem, WantItem } from "@/types/database";
+import type { Task, TodayItem, CalendarEvent, Habit, HabitCompletion, Homework, Mood, JournalEntry, TodoItem, WantItem } from "@/types/database";
+import { toggleHomeworkFromHome } from "./actions";
+import Icon, { type IconName } from "./Icon";
 import { setTaskStatus } from "./tasks/actions";
 import { toggleTodayItem } from "./today/actions";
 import { addDays } from "@/lib/ical";
@@ -32,6 +36,7 @@ const STATUS_COLORS: Record<string, [string, string]> = {
 type Data = {
   tasks: Task[];
   todayItems: TodayItem[];
+  homework: Homework[];
   completions: HabitCompletion[];
   todoItems: TodoItem[];
   wantItems: WantItem[];
@@ -40,6 +45,7 @@ type Data = {
 type Change =
   | { type: "taskStatus"; id: string; status: Task["status"] }
   | { type: "toggleToday"; id: string }
+  | { type: "toggleHomework"; id: string }
   | { type: "toggleHabit"; habitId: string; date: string }
   | { type: "toggleTodo"; id: string }
   | { type: "toggleWant"; id: string };
@@ -59,6 +65,8 @@ function reduce(d: Data, c: Change): Data {
           : [...d.completions, { habit_id: c.habitId, date: c.date }],
       };
     }
+    case "toggleHomework":
+      return { ...d, homework: d.homework.map((h) => (h.id === c.id ? { ...h, completed: !h.completed } : h)) };
     case "toggleTodo":
       return { ...d, todoItems: d.todoItems.map((i) => (i.id === c.id ? { ...i, completed: !i.completed } : i)) };
     case "toggleWant":
@@ -79,24 +87,24 @@ function timeOfDay() {
   return "evening";
 }
 
-function SectionHeader({ title, icon, action, href }: { title: string; icon: string; action: string; href: string }) {
+function SectionHeader({ title, icon, action, href }: { title: string; icon: IconName; action: string; href: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12, gap: 8 }}>
       <div style={{ fontWeight: 600, color: "var(--foreground)", fontSize: 15 }}>
-        <span style={{ marginRight: 6 }}>{icon}</span>
+        <span style={{ marginRight: 8, color: "var(--primary)" }}><Icon name={icon} /></span>
         {title}
       </div>
       <Link href={href} className="lf-btn lf-btn-ghost" style={{ padding: "4px 10px", fontSize: 12, whiteSpace: "nowrap" }}>
-        {action} →
+        {action}
       </Link>
     </div>
   );
 }
 
-function EmptyState({ msg, icon }: { msg: string; icon: string }) {
+function EmptyState({ msg, icon }: { msg: string; icon: IconName }) {
   return (
     <div style={{ textAlign: "center", padding: "24px 0", color: "var(--muted)", fontSize: 14 }}>
-      <div style={{ fontSize: 32, marginBottom: 8 }}>{icon}</div>
+      <div style={{ marginBottom: 8 }}><Icon name={icon} size={28} /></div>
       {msg}
     </div>
   );
@@ -126,7 +134,7 @@ function Check({ checked, color, round, onClick, label }: { checked: boolean; co
         padding: 0,
       }}
     >
-      {checked ? "✓" : ""}
+      {checked && <Icon name="check" size={13} />}
     </button>
   );
 }
@@ -144,7 +152,7 @@ function Expandable<T>({ items, limit, noun, render }: { items: T[]; limit: numb
           onClick={() => setOpen(!open)}
           style={{ display: "block", width: "100%", marginTop: 8, padding: "6px 0", fontSize: 12, fontWeight: 500, color: "var(--primary)", background: "transparent", border: "none", cursor: "pointer" }}
         >
-          {open ? "Show less ▲" : `+${hidden} more ${noun} ▼`}
+          {open ? "Show less" : `+${hidden} more ${noun}`}
         </button>
       )}
     </>
@@ -161,7 +169,10 @@ export default function DashboardView({
   dateLabel,
   tasks,
   todayItems,
+  homework,
   events,
+  google,
+  googleFailed,
   habits,
   completions,
   todayMood,
@@ -172,11 +183,13 @@ export default function DashboardView({
   today: string;
   dateLabel: string;
   events: CalendarEvent[];
+  google: ExternalEvent[];
+  googleFailed: boolean;
   habits: Habit[];
   todayMood: Mood | null;
   latestJournal: JournalEntry | null;
 }) {
-  const [d, apply] = useOptimistic({ tasks, todayItems, completions, todoItems, wantItems }, reduce);
+  const [d, apply] = useOptimistic({ tasks, todayItems, homework, completions, todoItems, wantItems }, reduce);
   const [, startTransition] = useTransition();
 
   const run = (change: Change, save: () => Promise<unknown>) =>
@@ -191,6 +204,8 @@ export default function DashboardView({
   };
   const tickToday = (i: TodayItem) =>
     run({ type: "toggleToday", id: i.id }, () => toggleTodayItem(fd({ id: i.id, completed: String(i.completed) })));
+  const tickHomework = (h: Homework) =>
+    run({ type: "toggleHomework", id: h.id }, () => toggleHomeworkFromHome(fd({ id: h.id, completed: String(h.completed) })));
   const tickHabit = (habitId: string, done: boolean) =>
     run({ type: "toggleHabit", habitId, date: today }, () => toggleHabitDay(fd({ habit_id: habitId, date: today, was_completed: String(done) })));
   const tickTodo = (i: TodoItem) =>
@@ -219,11 +234,24 @@ export default function DashboardView({
   const wantActive = d.wantItems.filter((i) => !i.completed).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const wantRecent = [...d.wantItems].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 2);
 
+  // Own events, Google Calendar, and homework due today, in time order (all-day first).
+  type AgendaItem = { key: string; time: string | null; title: string; sub?: string | null; cancelled?: boolean; homework?: Homework };
+  const agenda: AgendaItem[] = [
+    ...events.map((e) => ({ key: e.id, time: e.event_time, title: e.title, sub: e.description, cancelled: e.status === "Cancelled" })),
+    ...google.map((g) => ({ key: g.id, time: g.date === today ? g.time : null, title: g.title, sub: g.location })),
+    ...d.homework.map((h) => {
+      const change = classChangeKind(h.title);
+      return change
+        ? { key: h.id, time: h.due_time, title: classChangeCourse(h.title), sub: change === "cancel" ? "Class cancelled" : "Make-up class", cancelled: change === "cancel" }
+        : { key: h.id, time: h.due_time, title: h.title, sub: ["Homework", h.course].filter(Boolean).join(", "), homework: h };
+    }),
+  ].sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""));
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 24, maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h1 style={{ fontSize: 32, fontWeight: 700, color: "var(--foreground)" }}>Good {timeOfDay()} ✨</h1>
+          <h1 style={{ fontSize: 32, fontWeight: 700, color: "var(--foreground)" }}>Good {timeOfDay()}</h1>
           <p style={{ color: "var(--muted)", marginTop: 4 }}>{dateLabel}</p>
         </div>
         <div style={{ background: "var(--accent-soft)", border: "1px solid var(--border)", borderRadius: 14, padding: "14px 18px", maxWidth: 340 }}>
@@ -233,14 +261,14 @@ export default function DashboardView({
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 16 }}>
-        {[
-          { label: "Tasks today", value: `${completedToday}/${todayTasks.length}`, icon: "✅", color: "var(--primary)" },
-          { label: "Habits done", value: `${habitsDoneToday}/${habits.length}`, icon: "🔥", color: "#f59e0b" },
-          { label: "Best streak", value: `${maxStreak}d`, icon: "⚡", color: "#ef4444" },
-          { label: "Overall progress", value: `${overallProgress}%`, icon: "📈", color: "#10b981" },
-        ].map((s) => (
+        {([
+          { label: "Tasks today", value: `${completedToday}/${todayTasks.length}`, icon: "tasks", color: "var(--primary)" },
+          { label: "Habits done", value: `${habitsDoneToday}/${habits.length}`, icon: "habits", color: "#f59e0b" },
+          { label: "Best streak", value: `${maxStreak}d`, icon: "flame", color: "#ef4444" },
+          { label: "Overall progress", value: `${overallProgress}%`, icon: "chart", color: "#10b981" },
+        ] as const).map((s) => (
           <div key={s.label} className="lf-card" style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 28 }}>{s.icon}</div>
+            <div style={{ color: s.color }}><Icon name={s.icon} size={28} /></div>
             <div style={{ fontSize: 28, fontWeight: 600, color: s.color, marginTop: 4 }}>{s.value}</div>
             <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{s.label}</div>
           </div>
@@ -249,7 +277,7 @@ export default function DashboardView({
 
       <div style={{ columnWidth: 300, columnGap: 20 }}>
         <div className="lf-card" style={tile}>
-          <SectionHeader title="To Do Today" icon="☀️" action="Open" href="/dashboard/today" />
+          <SectionHeader title="To Do Today" icon="today" action="Open" href="/dashboard/today" />
           {d.todayItems.length > 0 && (
             <div style={{ marginBottom: 12 }}>
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
@@ -259,11 +287,11 @@ export default function DashboardView({
                 <span style={{ fontSize: 12, fontWeight: 600, color: "var(--primary)" }}>{todayPct}%</span>
               </div>
               <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${todayPct}%`, background: "linear-gradient(90deg, var(--primary), var(--accent))" }} />
+                <div className="progress-fill" style={{ width: `${todayPct}%`, background: "var(--primary)" }} />
               </div>
             </div>
           )}
-          {todaySorted.length === 0 && <EmptyState msg="Nothing planned yet" icon="☀️" />}
+          {todaySorted.length === 0 && <EmptyState msg="Nothing planned yet" icon="today" />}
           <Expandable
             items={todaySorted}
             limit={5}
@@ -278,8 +306,8 @@ export default function DashboardView({
         </div>
 
         <div className="lf-card" style={tile}>
-          <SectionHeader title="Today's Tasks" icon="✅" action="View all" href="/dashboard/tasks" />
-          {todayTasks.length === 0 && <EmptyState msg="No tasks due today" icon="😊" />}
+          <SectionHeader title="Today's Tasks" icon="tasks" action="View all" href="/dashboard/tasks" />
+          {todayTasks.length === 0 && <EmptyState msg="No tasks due today" icon="tasks" />}
           <Expandable
             items={todayTasks}
             limit={4}
@@ -300,8 +328,8 @@ export default function DashboardView({
         </div>
 
         <div className="lf-card" style={tile}>
-          <SectionHeader title="Today's Habits" icon="🔥" action="View all" href="/dashboard/habits" />
-          {habits.length === 0 && <EmptyState msg="No habits yet" icon="🌱" />}
+          <SectionHeader title="Today's Habits" icon="habits" action="View all" href="/dashboard/habits" />
+          {habits.length === 0 && <EmptyState msg="No habits yet" icon="habits" />}
           <Expandable
             items={habits}
             limit={5}
@@ -332,7 +360,7 @@ export default function DashboardView({
                       padding: 0,
                     }}
                   >
-                    {done ? "✓" : ""}
+                    {done && <Icon name="check" size={16} />}
                   </button>
                 </div>
               );
@@ -341,28 +369,30 @@ export default function DashboardView({
         </div>
 
         <div className="lf-card" style={tile}>
-          <SectionHeader title="Upcoming Events" icon="📅" action="View all" href="/dashboard/calendar" />
-          {events.length === 0 && <EmptyState msg="No events today" icon="📭" />}
+          <SectionHeader title="Upcoming Events" icon="calendar" action="View all" href="/dashboard/calendar" />
+          {googleFailed && <p style={{ fontSize: 12, color: "var(--muted)", marginBottom: 8 }}>Google Calendar didn&apos;t load. Reload the page to try again.</p>}
+          {agenda.length === 0 && <EmptyState msg="No events today" icon="calendar" />}
           <Expandable
-            items={events}
+            items={agenda}
             limit={4}
             noun="events"
             render={(e) => (
-              <div key={e.id} style={{ display: "flex", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
+              <div key={e.key} style={{ display: "flex", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
                 <div style={{ background: "var(--accent-soft)", color: "var(--primary)", borderRadius: 8, padding: "4px 10px", fontSize: 12, fontWeight: 600, height: "fit-content", flexShrink: 0 }}>
-                  {e.event_time?.slice(0, 5) ?? "—"}
+                  {e.time?.slice(0, 5) ?? "All day"}
                 </div>
-                <div>
-                  <div style={{ fontSize: 14, fontWeight: 500, color: "var(--foreground)" }}>{e.title}</div>
-                  {e.description && <div style={{ fontSize: 12, color: "var(--muted)" }}>{e.description}</div>}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 14, fontWeight: 500, color: "var(--foreground)", overflowWrap: "anywhere", textDecoration: e.cancelled || e.homework?.completed ? "line-through" : "none", opacity: e.homework?.completed ? 0.5 : 1 }}>{e.title}</div>
+                  {e.sub && <div style={{ fontSize: 12, color: "var(--muted)" }}>{e.sub}</div>}
                 </div>
+                {e.homework && <Check checked={e.homework.completed} color="var(--primary)" onClick={() => tickHomework(e.homework!)} label={e.title} />}
               </div>
             )}
           />
         </div>
 
         <div className="lf-card" style={{ ...tile, border: "1px solid #e0f2fe" }}>
-          <SectionHeader title="To Do List" icon="📝" action="Open" href="/dashboard/todo" />
+          <SectionHeader title="To Do List" icon="todo" action="Open" href="/dashboard/todo" />
           <div style={{ display: "flex", gap: 12, marginBottom: 14 }}>
             {[
               { l: "Total", v: d.todoItems.length, c: "#3b82f6" },
@@ -382,12 +412,12 @@ export default function DashboardView({
                 <span style={{ fontSize: 11, fontWeight: 700, color: "#3b82f6" }}>{todoPct}%</span>
               </div>
               <div className="progress-bar">
-                <div className="progress-fill" style={{ width: `${todoPct}%`, background: "linear-gradient(90deg,#60a5fa,#818cf8)" }} />
+                <div className="progress-fill" style={{ width: `${todoPct}%`, background: "#3b82f6" }} />
               </div>
             </div>
           )}
           {todoPending.length === 0 && (
-            <EmptyState msg={d.todoItems.length === 0 ? "Nothing added yet" : "All done! 🎉"} icon={d.todoItems.length === 0 ? "📋" : "✨"} />
+            <EmptyState msg={d.todoItems.length === 0 ? "Nothing added yet" : "All done!"} icon={d.todoItems.length === 0 ? "todo" : "check"} />
           )}
           <Expandable
             items={todoPending}
@@ -403,7 +433,7 @@ export default function DashboardView({
         </div>
 
         <div className="lf-card" style={{ ...tile, border: "1px solid var(--primary-soft)" }}>
-          <SectionHeader title="Want To Do" icon="🌟" action="Open" href="/dashboard/wantodo" />
+          <SectionHeader title="Want To Do" icon="want" action="Open" href="/dashboard/wantodo" />
           <div style={{ display: "flex", gap: 12, marginBottom: 14 }}>
             {[
               { l: "Goals", v: d.wantItems.length, c: "var(--primary)" },
@@ -439,7 +469,7 @@ export default function DashboardView({
             </div>
           )}
           {wantActive.length === 0 && (
-            <EmptyState msg={d.wantItems.length === 0 ? "Add your first dream" : "All goals achieved! 🌟"} icon={d.wantItems.length === 0 ? "💭" : "🎊"} />
+            <EmptyState msg={d.wantItems.length === 0 ? "Add your first dream" : "All goals achieved!"} icon={d.wantItems.length === 0 ? "cloud" : "trophy"} />
           )}
           <Expandable
             items={wantActive}
@@ -456,19 +486,21 @@ export default function DashboardView({
         </div>
 
         <div className="lf-card" style={tile}>
-          <SectionHeader title="Today's mood" icon="💫" action="Log mood" href="/dashboard/mood" />
+          <SectionHeader title="Today's mood" icon="mood" action="Log mood" href="/dashboard/mood" />
           {todayMood ? (
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-              <span style={{ fontSize: 36 }}>{["😢", "😕", "😐", "🙂", "😄"][todayMood.value - 1]}</span>
+              <span style={{ color: ["#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e"][todayMood.value - 1] }}>
+                <Icon name={`mood${todayMood.value}`} size={40} />
+              </span>
               {todayMood.note && <div style={{ fontSize: 12, color: "var(--muted)" }}>{todayMood.note}</div>}
             </div>
           ) : (
-            <EmptyState msg="No mood logged yet" icon="💭" />
+            <EmptyState msg="No mood logged yet" icon="mood" />
           )}
         </div>
 
         <div className="lf-card" style={tile}>
-          <SectionHeader title="Journal" icon="📝" action="Write" href="/dashboard/journal" />
+          <SectionHeader title="Journal" icon="journal" action="Write" href="/dashboard/journal" />
           {latestJournal ? (
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 8, lineHeight: 1.6 }}>
               <div style={{ fontSize: 11, marginBottom: 4 }}>{latestJournal.date}</div>
@@ -476,7 +508,7 @@ export default function DashboardView({
                 .slice(0, 2)
                 .map((t) => (
                   <div key={t.key} style={{ overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", marginBottom: 4 }}>
-                    <span style={{ marginRight: 4 }}>{t.icon}</span>
+                    <span style={{ marginRight: 4 }}><Icon name={t.icon} size={14} /></span>
                     {latestJournal[t.key]}
                   </div>
                 ))}
@@ -485,7 +517,7 @@ export default function DashboardView({
               )}
             </div>
           ) : (
-            <EmptyState msg="No journal entries yet" icon="✍️" />
+            <EmptyState msg="No journal entries yet" icon="journal" />
           )}
         </div>
       </div>

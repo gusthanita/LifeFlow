@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import type { Task } from "@/types/database";
 import { addTask, advanceTaskStatus, updateTask, deleteTask } from "./actions";
+import Icon from "../Icon";
 
 const STATUSES = ["To Do", "In Progress", "Completed"] as const;
 const PRIORITIES = ["Low", "Medium", "High"] as const;
@@ -170,7 +171,7 @@ export default function TaskList({ tasks: serverTasks }: { tasks: Task[] }) {
           <span style={{ fontSize: 14, fontWeight: 600, color: "var(--primary)" }}>{pct}%</span>
         </div>
         <div className="progress-bar">
-          <div className="progress-fill" style={{ width: `${pct}%`, background: "linear-gradient(90deg, var(--primary-strong), var(--primary))" }} />
+          <div className="progress-fill" style={{ width: `${pct}%`, background: "var(--primary)" }} />
         </div>
       </div>
 
@@ -196,7 +197,7 @@ export default function TaskList({ tasks: serverTasks }: { tasks: Task[] }) {
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         {filtered.length === 0 && (
           <div style={{ textAlign: "center", padding: "24px 0", color: "var(--muted)", fontSize: 14 }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>🎉</div>
+            <div style={{ marginBottom: 8 }}><Icon name="tasks" size={28} /></div>
             No tasks found
           </div>
         )}
@@ -239,6 +240,7 @@ export default function TaskList({ tasks: serverTasks }: { tasks: Task[] }) {
               <button
                 type="button"
                 onClick={() => advance(t)}
+                aria-label={`${t.title}: ${t.status}. Change status`}
                 style={{
                   width: 22,
                   height: 22,
@@ -255,7 +257,8 @@ export default function TaskList({ tasks: serverTasks }: { tasks: Task[] }) {
                   cursor: "pointer",
                 }}
               >
-                {t.status === "Completed" ? "✓" : t.status === "In Progress" ? "●" : ""}
+                {t.status === "Completed" && <Icon name="check" size={14} />}
+                {t.status === "In Progress" && <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#f59e0b" }} />}
               </button>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -274,20 +277,22 @@ export default function TaskList({ tasks: serverTasks }: { tasks: Task[] }) {
                 </div>
                 {t.description && <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{t.description}</div>}
                 <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
-                  {t.due_date && <span style={{ fontSize: 11, color: "var(--muted)" }}>📅 {t.due_date}</span>}
-                  <span style={{ fontSize: 11, color: "var(--muted)" }}>🏷 {t.category}</span>
+                  {t.due_date && <span style={{ fontSize: 11, color: "var(--muted)" }}><Icon name="calendar" size={13} /> {t.due_date}</span>}
+                  <span style={{ fontSize: 11, color: "var(--muted)" }}><Icon name="tag" size={13} /> {t.category}</span>
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
-                <button type="button" onClick={() => setEditId(t.id)} className="lf-btn lf-btn-ghost" style={{ padding: "4px 8px", fontSize: 12 }}>
-                  ✏️
+                <button type="button" onClick={() => setEditId(t.id)} aria-label="Edit" title="Edit" className="lf-btn lf-btn-ghost" style={{ padding: "4px 8px", fontSize: 12 }}>
+                  <Icon name="edit" size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => remove(t.id)}
+                  aria-label="Delete"
+                  title="Delete"
                   style={{ padding: "4px 8px", fontSize: 12, background: "#fee2e2", color: "#ef4444", borderRadius: 8, border: "none", cursor: "pointer" }}
                 >
-                  ✕
+                  <Icon name="close" size={14} />
                 </button>
               </div>
             </div>

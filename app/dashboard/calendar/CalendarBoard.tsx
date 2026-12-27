@@ -7,6 +7,7 @@ import { classChangeCourse, classChangeKind } from "@/lib/classChanges";
 import type { ExternalEvent } from "@/lib/googleCalendar";
 import type { CalendarEvent, Homework } from "@/types/database";
 import { addEvent, updateEvent, deleteEvent } from "./actions";
+import Icon from "../Icon";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -14,11 +15,11 @@ const STATUSES = ["Confirmed", "Tentative", "Cancelled"];
 
 // Chip colors per kind of item.
 const KIND = {
-  event: { bg: "var(--primary-soft)", fg: "var(--primary)", icon: "" },
-  homework: { bg: "#ffedd5", fg: "#c2410c", icon: "📚" },
-  cancel: { bg: "#fee2e2", fg: "#dc2626", icon: "❌" },
-  makeup: { bg: "#dcfce7", fg: "#15803d", icon: "🔁" },
-  google: { bg: "#dbeafe", fg: "#1d4ed8", icon: "📅" },
+  event: { bg: "var(--primary-soft)", fg: "var(--primary)", icon: null },
+  homework: { bg: "#ffedd5", fg: "#c2410c", icon: "homework" },
+  cancel: { bg: "#fee2e2", fg: "#dc2626", icon: "close" },
+  makeup: { bg: "#dcfce7", fg: "#15803d", icon: "habits" },
+  google: { bg: "#dbeafe", fg: "#1d4ed8", icon: "calendar" },
 } as const;
 
 type Change =
@@ -172,7 +173,7 @@ export default function CalendarBoard({
           opacity: it.done ? 0.6 : 1,
         }}
       >
-        {k.icon && <span style={{ marginRight: 2 }}>{k.icon}</span>}
+        {k.icon && <Icon name={k.icon} size={11} />}{k.icon && " "}
         {it.title}
       </div>
     );
@@ -197,14 +198,14 @@ export default function CalendarBoard({
       <div style={{ display: "flex", gap: 20, flexWrap: "wrap", alignItems: "flex-start" }}>
         <div className="lf-card" style={{ padding: 0, overflow: "hidden", flex: "2 1 520px", minWidth: 0 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
-            <Link href={`/dashboard/calendar?month=${prevMonth}`} className="lf-btn lf-btn-ghost" style={{ padding: "6px 12px" }}>
-              ←
+            <Link href={`/dashboard/calendar?month=${prevMonth}`} aria-label="Previous month" className="lf-btn lf-btn-ghost" style={{ padding: "6px 12px" }}>
+              <Icon name="left" size={16} />
             </Link>
             <span style={{ fontWeight: 600, fontSize: 16, color: "var(--foreground)" }}>
               {MONTHS[month]} {year}
             </span>
-            <Link href={`/dashboard/calendar?month=${nextMonth}`} className="lf-btn lf-btn-ghost" style={{ padding: "6px 12px" }}>
-              →
+            <Link href={`/dashboard/calendar?month=${nextMonth}`} aria-label="Next month" className="lf-btn lf-btn-ghost" style={{ padding: "6px 12px" }}>
+              <Icon name="right" size={16} />
             </Link>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(7,minmax(0,1fr))", padding: "8px 8px 0" }}>
@@ -269,18 +270,18 @@ export default function CalendarBoard({
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 500, color: "var(--foreground)", textDecoration: it.done || it.sub === "Cancelled" ? "line-through" : "none" }}>
-                      {k.icon && <span style={{ marginRight: 4 }}>{k.icon}</span>}
+                      {k.icon && <Icon name={k.icon} size={15} />}{k.icon && " "}
                       {it.kind === "homework" ? <Link href="/dashboard/homework" className="hover:underline">{it.title}</Link> : it.title}
                     </div>
                     {it.sub && <div style={{ fontSize: 11, color: "var(--muted)" }}>{it.sub}</div>}
                   </div>
                   {it.event && (
                     <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-                      <button type="button" onClick={() => startEdit(it.event!)} title="Edit" style={{ fontSize: 12, padding: "2px 6px", background: "transparent", border: "none", cursor: "pointer" }}>
-                        ✏️
+                      <button type="button" onClick={() => startEdit(it.event!)} title="Edit" aria-label="Edit" style={{ fontSize: 12, padding: "2px 6px", background: "transparent", border: "none", cursor: "pointer" }}>
+                        <Icon name="edit" size={14} />
                       </button>
-                      <button type="button" onClick={() => remove(it.event!.id)} title="Delete" style={{ fontSize: 12, padding: "2px 6px", color: "#ef4444", background: "transparent", border: "none", cursor: "pointer" }}>
-                        ✕
+                      <button type="button" onClick={() => remove(it.event!.id)} title="Delete" aria-label="Delete" style={{ fontSize: 12, padding: "2px 6px", color: "#ef4444", background: "transparent", border: "none", cursor: "pointer" }}>
+                        <Icon name="close" size={14} />
                       </button>
                     </div>
                   )}
@@ -324,10 +325,10 @@ export default function CalendarBoard({
       </div>
 
       <div className="lf-card">
-        <h3 style={{ fontWeight: 600, color: "var(--foreground)", fontSize: 15, marginBottom: 12 }}>📋 My events in {MONTHS[month]}</h3>
+        <h3 style={{ fontWeight: 600, color: "var(--foreground)", fontSize: 15, marginBottom: 12 }}>My events in {MONTHS[month]}</h3>
         {monthEvents.length === 0 && (
           <div style={{ textAlign: "center", padding: "24px 0", color: "var(--muted)", fontSize: 14 }}>
-            <div style={{ fontSize: 32, marginBottom: 8 }}>📭</div>
+            <div style={{ marginBottom: 8 }}><Icon name="calendar" size={28} /></div>
             No events yet — click a day to add one
           </div>
         )}
@@ -352,9 +353,11 @@ export default function CalendarBoard({
                 <button
                   type="button"
                   onClick={() => remove(e.id)}
+                  aria-label="Delete"
+                  title="Delete"
                   style={{ padding: "4px 10px", fontSize: 12, background: "#fee2e2", color: "#ef4444", borderRadius: 8, border: "none", cursor: "pointer" }}
                 >
-                  ✕
+                  <Icon name="close" size={14} />
                 </button>
               </div>
             </div>

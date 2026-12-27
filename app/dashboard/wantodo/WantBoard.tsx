@@ -5,6 +5,7 @@ import { fd } from "@/lib/fd";
 import { WANT_CATS, catBg, catColor } from "@/lib/wantCategories";
 import type { WantItem } from "@/types/database";
 import { addWantItem, updateWantItem, toggleWantItem, deleteWantItem } from "./actions";
+import Icon from "../Icon";
 
 type Change =
   | { type: "add"; item: WantItem }
@@ -117,8 +118,8 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
     <>
       <form ref={formRef} onSubmit={submit} className="lf-card">
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-          <div style={{ width: 32, height: 32, borderRadius: 8, background: "linear-gradient(135deg,var(--primary-light),var(--highlight))", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>
-            🌟
+          <div style={{ width: 32, height: 32, borderRadius: 8, background: "var(--primary-soft)", color: "var(--primary)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Icon name="want" />
           </div>
           <h3 style={{ fontWeight: 600, color: "var(--foreground)", fontSize: 15 }}>{editId ? "Edit goal" : "Add new goal"}</h3>
         </div>
@@ -147,7 +148,7 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
                 Cancel
               </button>
             )}
-            <button type="submit" style={{ padding: "10px 22px", borderRadius: 10, background: "linear-gradient(135deg,var(--primary),var(--highlight))", color: "var(--on-primary)", fontWeight: 600, fontSize: 14, border: "none", cursor: "pointer" }}>
+            <button type="submit" style={{ padding: "10px 22px", borderRadius: 10, background: "var(--primary)", color: "var(--on-primary)", fontWeight: 600, fontSize: 14, border: "none", cursor: "pointer" }}>
               {editId ? "Save changes" : "Add goal"}
             </button>
           </div>
@@ -155,14 +156,14 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
       </form>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(130px,1fr))", gap: 12 }}>
-        {[
-          { label: "Total goals", val: total, icon: "🌟" },
-          { label: "Achieved", val: done, icon: "🏆" },
-          { label: "Still dreaming", val: total - done, icon: "💭" },
-          { label: "Completion", val: `${pct}%`, icon: "📊" },
-        ].map((s) => (
+        {([
+          { label: "Total goals", val: total, icon: "want" },
+          { label: "Achieved", val: done, icon: "trophy" },
+          { label: "Still dreaming", val: total - done, icon: "cloud" },
+          { label: "Completion", val: `${pct}%`, icon: "chart" },
+        ] as const).map((s) => (
           <div key={s.label} className="lf-card" style={{ textAlign: "center", padding: "16px 12px" }}>
-            <div style={{ fontSize: 22 }}>{s.icon}</div>
+            <div style={{ color: "var(--primary)" }}><Icon name={s.icon} size={24} /></div>
             <div style={{ fontSize: 22, fontWeight: 700, color: "var(--foreground)", marginTop: 4 }}>{s.val}</div>
             <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 1 }}>{s.label}</div>
           </div>
@@ -173,12 +174,12 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
         <div className="lf-card" style={{ padding: "16px 20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: "var(--foreground)" }}>Goals achieved</span>
-            <span style={{ fontSize: 20, fontWeight: 700, background: "linear-gradient(90deg,var(--primary),var(--highlight))", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+            <span style={{ fontSize: 20, fontWeight: 700, color: "var(--primary)" }}>
               {pct}%
             </span>
           </div>
           <div style={{ height: 10, borderRadius: 5, background: "var(--primary-soft)", overflow: "hidden" }}>
-            <div style={{ height: "100%", borderRadius: 5, background: "linear-gradient(90deg,var(--primary),var(--highlight))", width: `${pct}%`, transition: "width 0.5s ease" }} />
+            <div style={{ height: "100%", borderRadius: 5, background: "var(--primary)", width: `${pct}%`, transition: "width 0.5s ease" }} />
           </div>
         </div>
       )}
@@ -196,13 +197,18 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
           ))}
       </div>
 
-      <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔍 Search goals, ideas, dreams…" className="lf-input" />
+      <div style={{ position: "relative" }}>
+          <span style={{ position: "absolute", left: 14, top: "50%", transform: "translateY(-50%)", display: "flex", color: "var(--muted)", pointerEvents: "none" }}>
+            <Icon name="search" size={16} />
+          </span>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search goals, ideas, dreams…" aria-label="Search" className="lf-input" style={{ paddingLeft: 40 }} />
+        </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(270px,1fr))", gap: 16 }}>
         {filtered.length === 0 && (
           <div style={{ gridColumn: "1/-1", textAlign: "center", padding: "48px 20px" }}>
-            <div style={{ fontSize: 52, marginBottom: 12 }}>🌸</div>
-            <div style={{ fontFamily: "'DM Serif Display', serif", fontSize: 20, color: "var(--foreground)" }}>
+            <div style={{ color: "var(--primary)", marginBottom: 12 }}><Icon name="want" size={40} /></div>
+            <div style={{ fontWeight: 600, fontSize: 18, color: "var(--foreground)" }}>
               {search || activeCat !== "All" ? "No matches found" : "Your dream list awaits"}
             </div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>
@@ -217,7 +223,7 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                 <span style={{ fontSize: 11, padding: "3px 10px", borderRadius: 20, background: color + "22", color, fontWeight: 700 }}>{item.category}</span>
                 {item.completed && (
-                  <span style={{ fontSize: 11, padding: "3px 10px", borderRadius: 20, background: "#d1fae5", color: "#059669", fontWeight: 700 }}>✓ Achieved</span>
+                  <span style={{ fontSize: 11, padding: "3px 10px", borderRadius: 20, background: "#d1fae5", color: "#059669", fontWeight: 700 }}><Icon name="check" size={12} /> Achieved</span>
                 )}
               </div>
               <div style={{ fontWeight: 600, fontSize: 15, color: "var(--foreground)", marginBottom: item.note ? 6 : 0, textDecoration: item.completed ? "line-through" : "none", lineHeight: 1.4 }}>
@@ -243,23 +249,25 @@ export default function WantBoard({ items: serverItems }: { items: WantItem[] })
                       fontWeight: 600,
                     }}
                   >
-                    {item.completed ? "✓ Done" : "Mark done"}
+                    {item.completed && <Icon name="check" size={12} />} {item.completed ? "Done" : "Mark done"}
                   </button>
                   <button
                     type="button"
                     onClick={() => startEdit(item)}
                     title="Edit"
+                    aria-label="Edit"
                     style={{ fontSize: 12, padding: "4px 8px", borderRadius: 8, background: "var(--input)", color: "var(--muted)", border: "none", cursor: "pointer" }}
                   >
-                    ✏️
+                    <Icon name="edit" size={14} />
                   </button>
                   <button
                     type="button"
                     onClick={() => remove(item.id)}
                     title="Delete"
+                    aria-label="Delete"
                     style={{ fontSize: 12, padding: "4px 8px", borderRadius: 8, background: "transparent", color: "#ef4444", border: "none", cursor: "pointer" }}
                   >
-                    ✕
+                    <Icon name="close" size={14} />
                   </button>
                 </div>
               </div>

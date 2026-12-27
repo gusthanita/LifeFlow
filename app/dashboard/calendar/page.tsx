@@ -4,6 +4,7 @@ import { googleConfigured, googleEvents } from "@/lib/googleCalendar";
 import SyncButton from "../sync/SyncButton";
 import type { CalendarEvent, Homework } from "@/types/database";
 import CalendarBoard from "./CalendarBoard";
+import PageTitle from "../PageTitle";
 
 function pad(n: number) {
   return String(n).padStart(2, "0");
@@ -28,10 +29,9 @@ export default async function CalendarPage(props: PageProps<"/dashboard/calendar
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 1200, margin: "0 auto" }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-        <div>
-          <h2 style={{ fontSize: 26, fontWeight: 700, color: "var(--foreground)" }}>Calendar</h2>
-          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 3 }}>Click a day to see everything on it or add an event.</p>
-        </div>
+        <PageTitle icon="calendar" title="Calendar">
+          Click a day to see everything on it or add an event.
+        </PageTitle>
         <SyncButton />
       </div>
       <CalendarBoard

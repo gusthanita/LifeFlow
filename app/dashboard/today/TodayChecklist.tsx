@@ -4,6 +4,8 @@ import { useOptimistic, useState, useTransition } from "react";
 import { fd } from "@/lib/fd";
 import type { TodayItem } from "@/types/database";
 import { addTodayItem, toggleTodayItem, deleteTodayItem, updateTodayItem, clearCompletedToday } from "./actions";
+import Icon from "../Icon";
+import PageTitle from "../PageTitle";
 
 type Change =
   | { type: "add"; item: TodayItem }
@@ -95,8 +97,8 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
           <button type="submit" style={{ fontSize: 12, padding: "3px 10px", borderRadius: 8, background: "var(--primary)", color: "var(--on-primary)", border: "none", cursor: "pointer", fontWeight: 500 }}>
             Save
           </button>
-          <button type="button" onClick={() => setEditId(null)} style={{ fontSize: 12, padding: "3px 8px", borderRadius: 8, background: "var(--input)", color: "var(--muted)", border: "none", cursor: "pointer" }}>
-            ✕
+          <button type="button" onClick={() => setEditId(null)} aria-label="Cancel" style={{ fontSize: 12, padding: "3px 8px", borderRadius: 8, background: "var(--input)", color: "var(--muted)", border: "none", cursor: "pointer" }}>
+            <Icon name="close" size={15} />
           </button>
         </form>
       );
@@ -106,6 +108,8 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
         <button
           type="button"
           onClick={() => toggle(item)}
+          aria-label={item.text}
+          aria-pressed={item.completed}
           style={{
             width: 24,
             height: 24,
@@ -119,7 +123,7 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
             cursor: "pointer",
           }}
         >
-          {item.completed && <span style={{ color: "var(--on-primary)", fontSize: 12, lineHeight: 1 }}>✓</span>}
+          {item.completed && <span style={{ color: "var(--on-primary)", display: "flex" }}><Icon name="check" size={14} /></span>}
         </button>
         <span style={{ flex: 1, fontSize: 14, color: "var(--foreground)", textDecoration: item.completed ? "line-through" : "none", opacity: item.completed ? 0.45 : 1, lineHeight: 1.5 }}>
           {item.text}
@@ -130,16 +134,18 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
             onClick={() => { setEditId(item.id); setEditText(item.text); }}
             style={{ fontSize: 13, padding: "3px 8px", borderRadius: 8, background: "transparent", border: "none", cursor: "pointer", opacity: 0.6 }}
             title="Edit"
+            aria-label="Edit"
           >
-            ✏️
+            <Icon name="edit" size={15} />
           </button>
           <button
             type="button"
             onClick={() => remove(item.id)}
             style={{ fontSize: 13, padding: "3px 8px", borderRadius: 8, background: "transparent", color: "#ef4444", border: "none", cursor: "pointer", opacity: 0.7 }}
             title="Delete"
+            aria-label="Delete"
           >
-            ✕
+            <Icon name="close" size={15} />
           </button>
         </div>
       </div>
@@ -148,28 +154,18 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
 
   return (
     <>
-      <div>
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 14, background: "linear-gradient(135deg, var(--primary-light), var(--accent))", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, flexShrink: 0 }}>
-            ☀️
-          </div>
-          <div>
-            <h2 style={{ fontSize: 28, fontWeight: 700, color: "var(--foreground)", lineHeight: 1 }}>Today&apos;s Plan</h2>
-            <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 4 }}>{allDone ? "🎉 Everything done — great work!" : "Focus on what matters today."}</p>
-          </div>
-        </div>
-      </div>
-      </div>
+      <PageTitle icon="today" title="Today's Plan">
+        {allDone ? "Everything done, great work!" : "Focus on what matters today."}
+      </PageTitle>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
-        {[
-          { label: "Total", val: total, icon: "📋" },
-          { label: "Completed", val: done, icon: "✅" },
-          { label: "Remaining", val: total - done, icon: "⏳" },
-        ].map((s) => (
+        {([
+          { label: "Total", val: total, icon: "todo" },
+          { label: "Completed", val: done, icon: "check" },
+          { label: "Remaining", val: total - done, icon: "clock" },
+        ] as const).map((s) => (
           <div key={s.label} className="lf-card" style={{ textAlign: "center", padding: "16px 12px" }}>
-            <div style={{ fontSize: 22 }}>{s.icon}</div>
+            <div style={{ color: "var(--primary)" }}><Icon name={s.icon} size={24} /></div>
             <div style={{ fontSize: 26, fontWeight: 700, color: "var(--foreground)", marginTop: 4 }}>{s.val}</div>
             <div style={{ fontSize: 11, color: "var(--muted)", marginTop: 1 }}>{s.label}</div>
           </div>
@@ -180,19 +176,19 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
         <div className="lf-card" style={{ padding: "16px 20px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
             <span style={{ fontSize: 14, fontWeight: 600, color: "var(--foreground)" }}>Daily progress</span>
-            <span style={{ fontSize: 20, fontWeight: 700, background: "linear-gradient(90deg,var(--primary),var(--accent))", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>
+            <span style={{ fontSize: 20, fontWeight: 700, color: "var(--primary)" }}>
               {pct}%
             </span>
           </div>
           <div style={{ height: 10, borderRadius: 5, background: "var(--accent-soft)", overflow: "hidden" }}>
-            <div style={{ height: "100%", borderRadius: 5, background: "linear-gradient(90deg, var(--primary), var(--accent))", width: `${pct}%`, transition: "width 0.5s ease" }} />
+            <div style={{ height: "100%", borderRadius: 5, background: "var(--primary)", width: `${pct}%`, transition: "width 0.5s ease" }} />
           </div>
-          {allDone && <div style={{ marginTop: 10, fontSize: 13, color: "var(--primary-strong)", textAlign: "center", fontWeight: 500 }}>🎊 All done! You crushed today&apos;s plan!</div>}
+          {allDone && <div style={{ marginTop: 10, fontSize: 13, color: "var(--primary-strong)", textAlign: "center", fontWeight: 500 }}>All done! You crushed today&apos;s plan!</div>}
         </div>
       )}
 
       <div style={{ background: "var(--primary-soft)", border: "1px solid var(--primary-light)", borderRadius: 16, padding: "16px 18px" }}>
-        <div style={{ fontSize: 11, fontWeight: 600, color: "var(--primary-strong)", marginBottom: 10, letterSpacing: "0.05em", textTransform: "uppercase" }}>✦ Add to today</div>
+        <div style={{ fontSize: 11, fontWeight: 600, color: "var(--primary-strong)", marginBottom: 10, letterSpacing: "0.05em", textTransform: "uppercase" }}>Add to today</div>
         <form onSubmit={add} style={{ display: "flex", gap: 10 }}>
           <input
             value={text}
@@ -201,7 +197,7 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
             className="lf-input"
             style={{ flex: 1, background: "var(--card)", borderColor: "var(--primary-light)" }}
           />
-          <button type="submit" style={{ padding: "10px 20px", borderRadius: 10, background: "linear-gradient(135deg, var(--primary), var(--accent))", color: "var(--on-primary)", fontWeight: 600, fontSize: 14, border: "none", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
+          <button type="submit" style={{ padding: "10px 20px", borderRadius: 10, background: "var(--primary)", color: "var(--on-primary)", fontWeight: 600, fontSize: 14, border: "none", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}>
             + Add
           </button>
         </form>
@@ -212,7 +208,7 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
         {incomplete.length > 0 && (
           <div>
             <div style={{ padding: "14px 20px 6px", fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
-              ⏳ To do — {incomplete.length} remaining
+              To do — {incomplete.length} remaining
             </div>
             {incomplete.map((item, idx) => row(item, idx === incomplete.length - 1 && completedItems.length === 0))}
           </div>
@@ -221,7 +217,7 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
         {completedItems.length > 0 && (
           <div>
             <div style={{ padding: "14px 20px 6px", fontSize: 11, fontWeight: 700, color: "var(--muted)", letterSpacing: "0.06em", textTransform: "uppercase", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span>✅ Completed — {done}</span>
+              <span>Completed — {done}</span>
               <button type="button" onClick={clearDone} style={{ fontSize: 11, color: "#ef4444", background: "transparent", border: "none", cursor: "pointer", fontWeight: 500 }}>
                 Clear all
               </button>
@@ -232,8 +228,8 @@ export default function TodayChecklist({ items: serverItems }: { items: TodayIte
 
         {total === 0 && (
           <div style={{ padding: "40px 20px", textAlign: "center" }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>🌸</div>
-            <div style={{ fontFamily: "'DM Serif Display', serif", fontSize: 20, color: "var(--foreground)", fontWeight: 400 }}>A fresh day awaits</div>
+            <div style={{ color: "var(--primary)", marginBottom: 12 }}><Icon name="today" size={40} /></div>
+            <div style={{ fontSize: 18, color: "var(--foreground)", fontWeight: 600 }}>A fresh day awaits</div>
             <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 6 }}>Add your first item above to get started.</div>
           </div>
         )}
