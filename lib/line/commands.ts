@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * กุญแจผู้จัดการเปิดได้ทุกแถว ทุกคำสั่งในไฟล์นี้จึงผูกกับ user id ของเจ้าของเสมอ
  */
 export type Habit = { id: string; name: string };
+export type TodayItem = { id: string; text: string };
 
 function ownerId() {
   const id = process.env.LIFEFLOW_USER_ID;
@@ -38,6 +39,31 @@ export async function checkInHabit(habit: Habit): Promise<boolean> {
     .select("habit_id");
   if (error) throw new Error(`Check in failed: ${error.message}`);
   return data.length > 0;
+}
+
+/** อ่านรายการใน Today's Plan ที่ยังไม่เสร็จ (เว็บโชว์ทุกวันรวมกัน จึงไม่กรองวันที่) */
+export async function listOpenTodayItems(): Promise<TodayItem[]> {
+  const { data, error } = await createAdminClient()
+    .from("today_items")
+    .select("id, text")
+    .eq("user_id", ownerId())
+    .not("completed", "is", true)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(`List today items failed: ${error.message}`);
+  return data;
+}
+
+/** ติ๊กว่าเสร็จ เหมือนกดติ๊กบนเว็บ ไม่ได้ลบ ถ้าเข้าใจผิดจึงกดติ๊กออกได้ */
+export async function completeTodayItems(items: TodayItem[]) {
+  const { data, error } = await createAdminClient()
+    .from("today_items")
+    .update({ completed: true })
+    .in("id", items.map((item) => item.id))
+    .eq("user_id", ownerId())
+    .select("id");
+  if (error) throw new Error(`Complete today item failed: ${error.message}`);
+  if (!data.length) throw new Error("Complete today item failed: item not found");
 }
 
 /** เพิ่มรายการใน Today's Plan ส่งวันที่ไปเอง เพราะค่าเริ่มต้นของตารางใช้เวลา server (UTC) */

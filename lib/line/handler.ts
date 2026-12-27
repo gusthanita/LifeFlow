@@ -1,17 +1,34 @@
 import type { QuickReply, Reply } from "./client";
-import { addTodayItem, checkInHabit, listHabits, type Habit } from "./commands";
+import {
+  addTodayItem,
+  checkInHabit,
+  completeTodayItems,
+  listHabits,
+  listOpenTodayItems,
+  type Habit,
+  type TodayItem,
+} from "./commands";
 import { chooseCommands, type Command } from "./llm";
 
 const CANNOT_DO =
-  "เรื่องนี้บอตทำให้ไม่ได้ ตอนนี้ทำได้แค่ของวันนี้ คือเช็กอินนิสัย กับเพิ่มรายการใน Today's Plan เรื่องอื่นทำบนเว็บได้เลย";
+  "เรื่องนี้บอตทำให้ไม่ได้ ตอนนี้ทำได้แค่ของวันนี้ คือเช็กอินนิสัย กับเพิ่มหรือติ๊กรายการใน Today's Plan เรื่องอื่นทำบนเว็บได้เลย";
 
-/** "ตัวประสานงาน": อ่านรายชื่อนิสัย ให้หัวหน้าช่างเลือกคำสั่ง แล้วส่งให้ช่างลงมือทำ */
+const unique = (names: string[]) => [...new Set(names.map((name) => name.trim()).filter(Boolean))];
+/** ใช้เทียบว่าเป็นรายการเดียวกันไหม โดยไม่สนตัวพิมพ์เล็กใหญ่และช่องว่าง */
+const sameText = (a: string, b: string) =>
+  a.toLowerCase().replace(/\s+/g, "") === b.toLowerCase().replace(/\s+/g, "");
+
+/** "ตัวประสานงาน": อ่านนิสัยและรายการที่ยังไม่เสร็จ ให้หัวหน้าช่างเลือกคำสั่ง แล้วส่งให้ช่างลงมือทำ */
 export async function handleMessage(message: string): Promise<Reply> {
   let habits: Habit[];
+  let items: TodayItem[];
   let commands: Command[];
   try {
-    habits = await listHabits();
-    commands = await chooseCommands(message, [...new Set(habits.map((habit) => habit.name))]);
+    [habits, items] = await Promise.all([listHabits(), listOpenTodayItems()]);
+    commands = await chooseCommands(message, {
+      habits: unique(habits.map((habit) => habit.name)),
+      items: unique(items.map((item) => item.text)),
+    });
   } catch (error) {
     console.error(error);
     return { text: "ตอนนี้ระบบมีปัญหา ยังไม่ได้บันทึกอะไร ลองพิมพ์ใหม่อีกครั้งนะ" };
@@ -19,12 +36,12 @@ export async function handleMessage(message: string): Promise<Reply> {
 
   // ทำทีละคำสั่ง ถ้ามีอันไหนพลาด อันอื่นยังทำต่อและบอกผลแยกกัน
   const lines: string[] = [];
-  for (const command of commands) lines.push(await run(command, habits));
+  for (const command of commands) lines.push(await run(command, habits, items));
   return { text: [...new Set(lines)].join("\n"), quickReplies: commands.flatMap(buttonsFor) };
 }
 
 /** ลงมือทำ 1 คำสั่ง แล้วคืนข้อความบอกผลจริง */
-async function run(command: Command, habits: Habit[]): Promise<string> {
+async function run(command: Command, habits: Habit[], items: TodayItem[]): Promise<string> {
   switch (command.name) {
     case "ask_user":
       return command.question;
@@ -32,7 +49,7 @@ async function run(command: Command, habits: Habit[]): Promise<string> {
       return CANNOT_DO;
     case "check_in_habit":
       try {
-        const habit = habits.find(({ name }) => name === command.habit);
+        const habit = habits.find(({ name }) => name.trim() === command.habit);
         if (!habit) throw new Error("Habit not found");
         const isNew = await checkInHabit(habit);
         return isNew ? `✅ เช็กอิน "${habit.name}" แล้ว` : `วันนี้เช็กอิน "${habit.name}" ไว้แล้ว`;
@@ -40,8 +57,20 @@ async function run(command: Command, habits: Habit[]): Promise<string> {
         console.error(error);
         return `❌ เช็กอิน "${command.habit}" ไม่สำเร็จ ลองใหม่อีกครั้งนะ`;
       }
+    case "complete_today_item":
+      try {
+        // ถ้ามีรายการชื่อเดียวกันซ้ำอยู่ ให้ติ๊กทุกอัน
+        await completeTodayItems(items.filter((item) => sameText(item.text, command.item)));
+        return `✅ ติ๊ก "${command.item}" ใน Today's Plan ว่าเสร็จแล้ว`;
+      } catch (error) {
+        console.error(error);
+        return `❌ ติ๊ก "${command.item}" ไม่สำเร็จ ลองใหม่อีกครั้งนะ`;
+      }
     case "add_today_item":
       try {
+        if (items.some((item) => sameText(item.text, command.text))) {
+          return `มี "${command.text}" ใน Today's Plan อยู่แล้ว`;
+        }
         await addTodayItem(command.text);
         return `📝 เพิ่ม "${command.text}" ใน Today's Plan แล้ว`;
       } catch (error) {
@@ -54,8 +83,8 @@ async function run(command: Command, habits: Habit[]): Promise<string> {
 /** บอตจำข้อความก่อนหน้าไม่ได้ ปุ่มจึงส่งประโยคเต็มที่เข้าใจได้ในตัวเอง */
 function buttonsFor(command: Command): QuickReply[] {
   if (command.name !== "ask_user") return [];
-  if (command.habits.length) {
-    return command.habits.map((name) => ({ label: name, text: `วันนี้ทำ "${name}" เสร็จแล้ว` }));
+  if (command.choices.length) {
+    return command.choices.map((name) => ({ label: name, text: `วันนี้ทำ "${name}" เสร็จแล้ว` }));
   }
   if (!command.topic) return [];
   return [
