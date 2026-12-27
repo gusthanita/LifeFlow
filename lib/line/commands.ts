@@ -41,6 +41,17 @@ export async function checkInHabit(habit: Habit): Promise<boolean> {
   return data.length > 0;
 }
 
+/** สร้างนิสัยใหม่ ถ้าไม่ได้บอกอิโมจิหรือสี ใช้ค่าเริ่มต้นเดียวกับหน้าเว็บ */
+export async function addHabit(name: string, emoji: string, color: string): Promise<Habit> {
+  const { data, error } = await createAdminClient()
+    .from("habits")
+    .insert({ user_id: ownerId(), name, emoji: emoji || "🌟", color: color || "#db2777" })
+    .select("id, name")
+    .single();
+  if (error) throw new Error(`Add habit failed: ${error.message}`);
+  return data;
+}
+
 /** อ่านรายการใน Today's Plan ที่ยังไม่เสร็จ (เว็บโชว์ทุกวันรวมกัน จึงไม่กรองวันที่) */
 export async function listOpenTodayItems(): Promise<TodayItem[]> {
   const { data, error } = await createAdminClient()

@@ -1,5 +1,6 @@
 import type { QuickReply, Reply } from "./client";
 import {
+  addHabit,
   addTodayItem,
   checkInHabit,
   completeTodayItems,
@@ -11,7 +12,7 @@ import {
 import { chooseCommands, type Command } from "./llm";
 
 const CANNOT_DO =
-  "เรื่องนี้บอตทำให้ไม่ได้ ตอนนี้ทำได้แค่ของวันนี้ คือเช็กอินนิสัย กับเพิ่มหรือติ๊กรายการใน Today's Plan เรื่องอื่นทำบนเว็บได้เลย";
+  "เรื่องนี้บอตทำให้ไม่ได้ ตอนนี้ทำได้แค่ของวันนี้ คือเช็กอินนิสัย เพิ่มหรือติ๊กรายการใน Today's Plan และสร้างนิสัยใหม่ เรื่องอื่นทำบนเว็บได้เลย";
 
 const unique = (names: string[]) => [...new Set(names.map((name) => name.trim()).filter(Boolean))];
 /** ใช้เทียบว่าเป็นรายการเดียวกันไหม โดยไม่สนตัวพิมพ์เล็กใหญ่และช่องว่าง */
@@ -48,15 +49,22 @@ async function run(command: Command, habits: Habit[], items: TodayItem[]): Promi
     case "cannot_do":
       return CANNOT_DO;
     case "check_in_habit":
-      try {
-        const habit = habits.find(({ name }) => name.trim() === command.habit);
-        if (!habit) throw new Error("Habit not found");
-        const isNew = await checkInHabit(habit);
-        return isNew ? `✅ เช็กอิน "${habit.name}" แล้ว` : `วันนี้เช็กอิน "${habit.name}" ไว้แล้ว`;
-      } catch (error) {
-        console.error(error);
-        return `❌ เช็กอิน "${command.habit}" ไม่สำเร็จ ลองใหม่อีกครั้งนะ`;
+      return checkIn(command.habit, habits);
+    case "add_habit": {
+      let line = `มีนิสัย "${command.habit}" อยู่แล้ว`;
+      let habit = habits.find(({ name }) => sameText(name, command.habit));
+      if (!habit) {
+        try {
+          habit = await addHabit(command.habit, command.emoji, command.color);
+          habits.push(habit);
+          line = `🌱 สร้างนิสัย "${habit.name}" แล้ว`;
+        } catch (error) {
+          console.error(error);
+          return `❌ สร้างนิสัย "${command.habit}" ไม่สำเร็จ ลองใหม่อีกครั้งนะ`;
+        }
       }
+      return command.doneToday ? `${line}\n${await checkIn(habit.name, habits)}` : line;
+    }
     case "complete_today_item":
       try {
         // ถ้ามีรายการชื่อเดียวกันซ้ำอยู่ ให้ติ๊กทุกอัน
@@ -77,6 +85,18 @@ async function run(command: Command, habits: Habit[], items: TodayItem[]): Promi
         console.error(error);
         return `❌ เพิ่ม "${command.text}" ไม่สำเร็จ ลองใหม่อีกครั้งนะ`;
       }
+  }
+}
+
+async function checkIn(name: string, habits: Habit[]): Promise<string> {
+  try {
+    const habit = habits.find((known) => known.name.trim() === name.trim());
+    if (!habit) throw new Error("Habit not found");
+    const isNew = await checkInHabit(habit);
+    return isNew ? `✅ เช็กอิน "${habit.name}" แล้ว` : `วันนี้เช็กอิน "${habit.name}" ไว้แล้ว`;
+  } catch (error) {
+    console.error(error);
+    return `❌ เช็กอิน "${name}" ไม่สำเร็จ ลองใหม่อีกครั้งนะ`;
   }
 }
 
