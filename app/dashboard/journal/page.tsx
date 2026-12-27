@@ -1,10 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
+import { localToday } from "@/lib/ical";
 import type { JournalEntry } from "@/types/database";
 import JournalBoard from "./JournalBoard";
 
 export default async function JournalPage() {
   const supabase = await createClient();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localToday();
   const { data } = await supabase.from("journal_entries").select("*").order("date", { ascending: false });
 
   return (

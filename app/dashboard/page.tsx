@@ -1,17 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
+import { addDays, localToday } from "@/lib/ical";
 import type { Task, TodayItem, CalendarEvent, Habit, HabitCompletion, Mood, JournalEntry, TodoItem, WantItem } from "@/types/database";
 import DashboardView from "./DashboardView";
-
-function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
 
 export default async function DashboardPage() {
   const supabase = await createClient();
   const now = new Date();
-  const today = isoDate(now);
-  const yearAgo = new Date(now);
-  yearAgo.setDate(yearAgo.getDate() - 365);
+  const today = localToday();
 
   const [
     { data: tasks },
@@ -28,7 +23,7 @@ export default async function DashboardPage() {
     supabase.from("today_items").select("*"),
     supabase.from("events").select("*").eq("event_date", today).order("event_time", { ascending: true }),
     supabase.from("habits").select("*").order("created_at", { ascending: true }),
-    supabase.from("habit_completions").select("*").gte("date", isoDate(yearAgo)),
+    supabase.from("habit_completions").select("*").gte("date", addDays(today, -365)),
     supabase.from("moods").select("*").eq("date", today).maybeSingle(),
     supabase.from("journal_entries").select("*").order("date", { ascending: false }).limit(1),
     supabase.from("todo_items").select("*"),

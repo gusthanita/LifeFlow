@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { clientId } from "@/lib/ids";
+import { localToday } from "@/lib/ical";
 
 async function requireUserId(supabase: SupabaseClient) {
   const {
@@ -13,17 +14,13 @@ async function requireUserId(supabase: SupabaseClient) {
   return user.id;
 }
 
-function today() {
-  return new Date().toISOString().slice(0, 10);
-}
-
 export async function addTodayItem(formData: FormData) {
   const supabase = await createClient();
   const userId = await requireUserId(supabase);
   const text = (formData.get("text") as string)?.trim();
   if (!text) return;
 
-  await supabase.from("today_items").insert({ id: clientId(formData), user_id: userId, text, date: today() });
+  await supabase.from("today_items").insert({ id: clientId(formData), user_id: userId, text, date: localToday() });
   revalidatePath("/dashboard", "layout");
 }
 

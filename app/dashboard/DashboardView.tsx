@@ -8,6 +8,7 @@ import { JOURNAL_TOPICS } from "@/lib/journal";
 import type { Task, TodayItem, CalendarEvent, Habit, HabitCompletion, Mood, JournalEntry, TodoItem, WantItem } from "@/types/database";
 import { setTaskStatus } from "./tasks/actions";
 import { toggleTodayItem } from "./today/actions";
+import { addDays } from "@/lib/ical";
 import { toggleHabitDay } from "./habits/actions";
 import { toggleTodo } from "./todo/actions";
 import { toggleWantItem } from "./wantodo/actions";
@@ -65,18 +66,9 @@ function reduce(d: Data, c: Change): Data {
   }
 }
 
-function isoDate(d: Date) {
-  return d.toISOString().slice(0, 10);
-}
-
-function habitStreak(habitId: string, completions: Set<string>) {
+function habitStreak(habitId: string, completions: Set<string>, today: string) {
   let streak = 0;
-  const d = new Date();
-  for (let i = 0; i < 365; i++) {
-    if (!completions.has(`${habitId}|${isoDate(d)}`)) break;
-    streak++;
-    d.setDate(d.getDate() - 1);
-  }
+  while (streak < 365 && completions.has(`${habitId}|${addDays(today, -streak)}`)) streak++;
   return streak;
 }
 
@@ -211,7 +203,7 @@ export default function DashboardView({
   const completedToday = todayTasks.filter((t) => t.status === "Completed").length;
   const completedTotal = d.tasks.filter((t) => t.status === "Completed").length;
   const habitsDoneToday = habits.filter((h) => completionSet.has(`${h.id}|${today}`)).length;
-  const maxStreak = habits.reduce((max, h) => Math.max(max, habitStreak(h.id, completionSet)), 0);
+  const maxStreak = habits.reduce((max, h) => Math.max(max, habitStreak(h.id, completionSet, today)), 0);
   const overallProgress = d.tasks.length ? Math.round((completedTotal / d.tasks.length) * 100) : 0;
   const quote = QUOTES[new Date().getDay() % QUOTES.length];
 
