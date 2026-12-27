@@ -177,7 +177,9 @@ export default function HabitBoard({ habits, completions, today }: Board & { tod
   const done = new Set(board.completions.map((c) => `${c.habit_id}|${c.date}`));
   const isDone = (habitId: string, date: string) => done.has(`${habitId}|${date}`);
 
-  const last7Days = Array.from({ length: 7 }, (_, i) => shiftDay(today, i - 6));
+  // Current calendar week, Monday through Sunday.
+  const dow = (new Date(today + "T00:00:00Z").getUTCDay() + 6) % 7; // Mon=0 … Sun=6
+  const weekDays = Array.from({ length: 7 }, (_, i) => shiftDay(today, i - dow));
   const last30Days = Array.from({ length: 30 }, (_, i) => shiftDay(today, i - 29));
 
   const getStreak = (habitId: string) => {
@@ -215,7 +217,7 @@ export default function HabitBoard({ habits, completions, today }: Board & { tod
         <div className="lf-card" style={{ overflowX: "auto" }}>
           <div style={{ display: "grid", gridTemplateColumns: "180px repeat(7, 1fr)", gap: 4, minWidth: 480 }}>
             <div style={{ fontSize: 13, fontWeight: 600, color: "var(--muted)", padding: "4px 0" }}>Habit</div>
-            {last7Days.map((d) => (
+            {weekDays.map((d) => (
               <div
                 key={d}
                 style={{ textAlign: "center", fontSize: 11, color: d === today ? "var(--primary)" : "var(--muted)", fontWeight: d === today ? 700 : 400, padding: "4px 0" }}
@@ -231,7 +233,7 @@ export default function HabitBoard({ habits, completions, today }: Board & { tod
                   <span style={{ fontSize: 18 }}>{h.emoji}</span>
                   <span style={{ fontSize: 13, color: "var(--foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.name}</span>
                 </div>
-                {last7Days.map((d) => {
+                {weekDays.map((d) => {
                   const on = isDone(h.id, d);
                   return (
                     <div key={d} style={{ display: "flex", alignItems: "center", justifyContent: "center" }}>
