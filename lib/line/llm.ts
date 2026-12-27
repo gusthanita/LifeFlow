@@ -8,21 +8,27 @@ const MODEL = "gemini-3.5-flash-lite";
 export type Command =
   | { name: "check_in_habit"; habit: string }
   | { name: "add_today_item"; text: string }
-  | { name: "ask_user"; question: string };
+  | { name: "ask_user"; question: string; topic: string; habits: string[] }
+  | { name: "cannot_do" };
 
 const ASK_AGAIN: Command = {
   name: "ask_user",
   question: "ยังไม่แน่ใจว่าให้ทำอะไร ช่วยบอกอีกทีได้ไหมว่าทำเสร็จแล้ว หรือกำลังจะทำ",
+  topic: "",
+  habits: [],
 };
 
 const INSTRUCTIONS = `คุณเป็นผู้ช่วยของแอป LifeFlow หน้าที่คืออ่านข้อความภาษาไทยแล้วเลือกคำสั่งให้ถูก
 - ผู้ใช้บอกว่าทำนิสัยในรายการเสร็จแล้ววันนี้ -> check_in_habit
 - ผู้ใช้บอกสิ่งที่จะทำหรือต้องทำวันนี้ -> add_today_item แม้สิ่งนั้นจะตรงกับนิสัยในรายการ
-- ไม่ชัดว่าทำแล้วหรือจะทำ, ไม่ตรงกับนิสัยใดในรายการ, ตรงได้หลายนิสัย, เป็นของวันอื่นที่ไม่ใช่วันนี้, บอกว่าไม่ได้ทำ, หรือเป็นเรื่องอื่น -> ask_user
+- ไม่ชัดว่าทำแล้วหรือจะทำ, ไม่ตรงกับนิสัยใดในรายการ, ตรงได้หลายนิสัย, บอกว่าไม่ได้ทำ, หรือเป็นเรื่องอื่น -> ask_user
+- เป็นของวันอื่นที่ไม่ใช่วันนี้ เช่น เมื่อวาน พรุ่งนี้ -> cannot_do
+- ขอให้ลบ แก้ไข ยกเลิก เพิ่มนิสัยใหม่ หรือดูข้อมูล -> cannot_do
 - มีแค่คำนามหรือชื่อเรื่องลอยๆ ไม่บอกว่าจะทำหรือทำแล้ว เช่น "รายงาน" -> ask_user
 ห้ามเดา ถ้าลังเลให้ใช้ ask_user เสมอ
 ถ้าข้อความมีหลายเรื่อง ให้เรียกหนึ่งคำสั่งต่อหนึ่งเรื่อง
-คำถามใน ask_user ห้ามมีคำว่า ครับ ค่ะ คะ`;
+คำถามใน ask_user ห้ามมีคำว่า ครับ ค่ะ คะ
+ใน ask_user ให้ใส่ topic เฉพาะตอนที่รู้ว่าเรื่องอะไรแต่ไม่รู้ว่าทำแล้วหรือจะทำ และใส่ habits เฉพาะตอนที่บอกว่าทำแล้วแต่ตรงได้หลายนิสัย`;
 
 /** แบบฟอร์มใบสั่งงานที่ LLM เลือกได้ */
 function buildTools(habits: string[]) {
@@ -47,12 +53,31 @@ function buildTools(habits: string[]) {
       "text",
       text("สิ่งที่จะทำ แบบสั้น ตัดคำว่า วันนี้ และ จะ ออก เช่น ทำการบ้าน Network"),
     ),
-    tool(
-      "ask_user",
-      "ถามผู้ใช้กลับเมื่อไม่แน่ใจ",
-      "question",
-      text("คำถามสั้นๆ ภาษาไทยแบบเป็นกันเอง ไม่ใช้คำลงท้ายที่บอกเพศ"),
-    ),
+    {
+      name: "ask_user",
+      description: "ถามผู้ใช้กลับเมื่อไม่แน่ใจ",
+      parameters: {
+        type: "object",
+        properties: {
+          question: text("คำถามสั้นๆ ภาษาไทยแบบเป็นกันเอง ไม่ใช้คำลงท้ายที่บอกเพศ"),
+          topic: text("ชื่อเรื่องสั้นๆ ที่ยังไม่รู้ว่าทำแล้วหรือจะทำ เช่น รายงาน"),
+          ...(habits.length
+            ? {
+                habits: {
+                  type: "array",
+                  description: "นิสัยที่อาจหมายถึง เมื่อผู้ใช้ทำเสร็จแล้วแต่ตรงได้หลายนิสัย",
+                  items: { type: "string", enum: habits },
+                },
+              }
+            : {}),
+        },
+        required: ["question"],
+      },
+    },
+    {
+      name: "cannot_do",
+      description: "ผู้ใช้ขอสิ่งที่บอตทำไม่ได้ เช่น ลบ แก้ไข ยกเลิก เพิ่มนิสัยใหม่ ดูข้อมูล หรือบันทึกของวันอื่น",
+    },
   ];
 }
 
@@ -65,7 +90,16 @@ function toCommand({ name, args = {} }: FunctionCall, habits: string[]): Command
     return { name, habit: value("habit") };
   }
   if (name === "add_today_item" && value("text")) return { name, text: value("text") };
-  if (name === "ask_user" && value("question")) return { name, question: value("question") };
+  if (name === "ask_user" && value("question")) {
+    const choices = Array.isArray(args.habits) ? args.habits : [];
+    return {
+      name,
+      question: value("question"),
+      topic: value("topic"),
+      habits: habits.filter((habit) => choices.includes(habit)),
+    };
+  }
+  if (name === "cannot_do") return { name };
   return ASK_AGAIN;
 }
 

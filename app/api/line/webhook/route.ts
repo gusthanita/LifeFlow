@@ -1,4 +1,4 @@
-import { isFromLine, replyText } from "@/lib/line/client";
+import { isFromLine, sendReply } from "@/lib/line/client";
 import { handleMessage } from "@/lib/line/handler";
 
 type LineEvent = {
@@ -38,7 +38,7 @@ async function handleEvent(event: LineEvent) {
 
   // 4. ให้ตัวประสานงานคิดคำตอบ แล้วส่งกลับไป
   try {
-    await replyText(event.replyToken, await handleMessage(event.message.text));
+    await sendReply(event.replyToken, await handleMessage(event.message.text));
   } catch (error) {
     console.error(error);
   }

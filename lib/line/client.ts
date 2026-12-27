@@ -12,15 +12,37 @@ export function isFromLine(rawBody: string, signature: string | null, secret: st
   return received.length === expected.length && timingSafeEqual(received, expected);
 }
 
+/** ปุ่มใต้ข้อความ กดแล้ว LINE จะส่ง text แทนการพิมพ์เอง */
+export type QuickReply = { label: string; text: string };
+export type Reply = { text: string; quickReplies?: QuickReply[] };
+
+// ข้อจำกัดของ LINE: ปุ่มไม่เกิน 13 ปุ่ม ชื่อปุ่มไม่เกิน 20 ตัวอักษร ข้อความที่ปุ่มส่งไม่เกิน 300
+const MAX_BUTTONS = 13;
+const shorten = (value: string, max: number) =>
+  value.length > max ? `${value.slice(0, max - 1)}…` : value;
+
 /** ส่งข้อความตอบกลับ โดยใช้ Access Token เป็น "บัตรพนักงาน" (replyToken ใช้ได้ครั้งเดียว) */
-export async function replyText(replyToken: string, text: string) {
+export async function sendReply(replyToken: string, { text, quickReplies = [] }: Reply) {
+  const items = quickReplies.slice(0, MAX_BUTTONS).map((button) => ({
+    type: "action",
+    action: {
+      type: "message",
+      label: shorten(button.label, 20),
+      text: shorten(button.text, 300),
+    },
+  }));
+  const message = {
+    type: "text",
+    text: shorten(text, 5000),
+    ...(items.length ? { quickReply: { items } } : {}),
+  };
   const res = await fetch("https://api.line.me/v2/bot/message/reply", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${process.env.LINE_CHANNEL_ACCESS_TOKEN}`,
     },
-    body: JSON.stringify({ replyToken, messages: [{ type: "text", text }] }),
+    body: JSON.stringify({ replyToken, messages: [message] }),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`LINE reply failed: ${res.status} ${await res.text()}`);
